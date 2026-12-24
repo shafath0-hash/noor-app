@@ -1,0 +1,30 @@
+name: Build release APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o NoorApp-AdMob-project.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - run: gradle -p NoorApp assembleRelease --no-daemon
+      - name: Sign APK
+        env:
+          KEY_BASE64: ${{ secrets.KEY_BASE64 }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          echo "$KEY_BASE64" | base64 -d > key.jks
+          SIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          $SIGNER sign --ks key.jks --ks-key-alias n --ks-pass env:KEY_PASS --key-pass env:KEY_PASS --out NoorIslamicGames.apk NoorApp/app/build/outputs/apk/release/app-release-unsigned.apk
+          $SIGNER verify NoorIslamicGames.apk
+          rm key.jks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NoorIslamicGames-release
+          path: NoorIslamicGames.apk
